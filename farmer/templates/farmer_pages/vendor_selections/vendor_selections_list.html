@@ -1,0 +1,485 @@
+{% extends 'components/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="mb-6">
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-gray-800 mb-2 flex items-center gap-2">
+        <i class="fas fa-handshake text-green-600"></i>
+        Vendor Selections
+      </h1>
+      <p class="text-sm text-gray-500">Monitor vendor selections and their performance</p>
+    </div>
+   
+  </div>
+</div>
+
+<!-- Statistics Overview -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <!-- Total Vendors -->
+  <div class="card bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Total Vendors</p>
+        <h3 class="text-2xl font-bold text-blue-700" id="statTotalVendors">{{ total_vendors }}</h3>
+        <p class="text-xs text-gray-500 mt-1">Active partnerships</p>
+      </div>
+      <div class="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-store text-white text-xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total Selections -->
+  <div class="card bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Total Selections</p>
+        <h3 class="text-2xl font-bold text-purple-700" id="statTotalSelections">{{ total_selections }}</h3>
+        <p class="text-xs text-gray-500 mt-1">Products selected</p>
+      </div>
+      <div class="w-12 h-12 bg-purple-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-shopping-basket text-white text-xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delivered Products -->
+  <div class="card bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Delivered Products</p>
+        <h3 class="text-2xl font-bold text-green-700" id="statTotalDelivered">{{ total_delivered }}</h3>
+        <p class="text-xs text-gray-500 mt-1">Successfully delivered</p>
+      </div>
+      <div class="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-check-circle text-white text-xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total Quantity -->
+  <div class="card bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Total Quantity</p>
+        <h3 class="text-2xl font-bold text-yellow-700" id="statTotalQuantity">
+          {{ total_quantity|floatformat:0 }} kg
+        </h3>
+        <p class="text-xs text-gray-500 mt-1">Selected by vendors</p>
+      </div>
+      <div class="w-12 h-12 bg-yellow-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-weight text-white text-xl"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Date Range Filter with jQuery -->
+<div class="card mb-4">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+      <i class="fas fa-calendar-alt text-blue-600"></i>
+      Date Range Filter
+    </h3>
+    <button type="button" id="resetDateBtn" class="btn btn-secondary btn-sm">
+      <i class="fas fa-redo"></i> Reset
+    </button>
+  </div>
+  
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+    <div>
+      <label class="block text-xs font-medium text-gray-600 mb-1">
+        <i class="fas fa-calendar"></i> From Date
+      </label>
+      <input type="date" id="fromDate" class="form-control" max="{{ today|date:'Y-m-d' }}">
+    </div>
+
+    <div>
+      <label class="block text-xs font-medium text-gray-600 mb-1">
+        <i class="fas fa-calendar"></i> To Date
+      </label>
+      <input type="date" id="toDate" class="form-control" max="{{ today|date:'Y-m-d' }}">
+    </div>
+
+    <div class="flex gap-2">
+      <button type="button" id="applyFilterBtn" class="btn btn-primary flex-1">
+        <i class="fas fa-filter"></i> Apply Filter
+      </button>
+    </div>
+  </div>
+  
+  <!-- Filter Status Display -->
+  <div id="filterStatus" class="mt-3 hidden">
+    <div class="bg-blue-50 border-l-4 border-blue-400 p-3 rounded">
+      <p class="text-sm text-blue-800">
+        <i class="fas fa-info-circle"></i>
+        <span id="filterStatusText"></span>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Vendors Table -->
+<div class="card">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+      <i class="fas fa-list text-blue-600"></i>
+      Vendor List
+    </h3>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table id="vendorsTable" class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Vendor Shop</th>
+          <th>Contact</th>
+          <th>Location</th>
+          <th>Total Selected</th>
+          <th>Delivered</th>
+          <th>Products Sold</th>
+          <th>Total Quantity (kg)</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for vendor in vendors %}
+        <tr class="hover:bg-gray-50 transition-colors" 
+            data-vendor-id="{{ vendor.id }}"
+            data-total-selected="{{ vendor.total_products_selected }}"
+            data-delivered="{{ vendor.products_delivered }}"
+            data-products-sold="{{ vendor.products_with_orders }}"
+            data-total-quantity="{{ vendor.total_quantity_selected }}">
+          <td class="font-medium text-primary">#{{ vendor.id }}</td>
+          
+          <!-- Vendor Shop -->
+          <td>
+            <div class="flex items-center gap-3">
+              {% if vendor.shop_logo %}
+              <img src="{{ vendor.shop_logo.url }}" alt="{{ vendor.shop_name }}" 
+                   class="w-10 h-10 object-cover rounded-full border-2 border-gray-200">
+              {% else %}
+              <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center">
+                <span class="text-white font-bold text-sm">{{ vendor.shop_name|slice:":2"|upper }}</span>
+              </div>
+              {% endif %}
+              <div>
+                <div class="font-medium text-gray-800">{{ vendor.shop_name }}</div>
+                {% if vendor.user.get_full_name %}
+                <div class="text-xs text-gray-500">Owner: {{ vendor.user.get_full_name }}</div>
+                {% endif %}
+              </div>
+            </div>
+          </td>
+          
+          <!-- Contact -->
+          <td>
+            <div class="text-sm">
+              <div class="flex items-center gap-1 text-gray-700 mb-1">
+                <i class="fas fa-phone text-blue-600 text-xs"></i>
+                <span>{{ vendor.phone }}</span>
+              </div>
+              {% if vendor.user.email %}
+              <div class="flex items-center gap-1 text-gray-500 text-xs">
+                <i class="fas fa-envelope text-gray-400"></i>
+                <span class="truncate max-w-xs">{{ vendor.user.email }}</span>
+              </div>
+              {% endif %}
+            </div>
+          </td>
+          
+          <!-- Location -->
+          <td>
+            <div class="text-sm">
+              <div class="font-medium text-gray-700">{{ vendor.city }}</div>
+              <div class="text-xs text-gray-500">{{ vendor.get_province_display }}</div>
+            </div>
+          </td>
+          
+          <!-- Total Selected -->
+          <td class="text-center">
+            <div class="font-semibold text-purple-600 text-lg vendor-total-selected">{{ vendor.total_products_selected }}</div>
+            <div class="text-xs text-gray-500">products</div>
+          </td>
+          
+          <!-- Delivered -->
+          <td class="text-center">
+            <div class="font-semibold text-green-600 text-lg vendor-delivered">{{ vendor.products_delivered }}</div>
+            <div class="text-xs text-gray-500">delivered</div>
+            {% if vendor.total_products_selected > 0 %}
+            <div class="text-xs text-gray-400 mt-1 vendor-delivery-rate">
+              {% widthratio vendor.products_delivered vendor.total_products_selected 100 %}% rate
+            </div>
+            {% endif %}
+          </td>
+          
+          <!-- Products Sold -->
+          <td class="text-center">
+            <div class="font-semibold text-blue-600 text-lg vendor-products-sold">{{ vendor.products_with_orders }}</div>
+            <div class="text-xs text-gray-500">with orders</div>
+          </td>
+          
+          <!-- Total Quantity -->
+          <td class="text-center">
+            <div class="font-semibold text-gray-800 text-lg vendor-total-quantity">
+              {{ vendor.total_quantity_selected|floatformat:0 }}
+            </div>
+            <div class="text-xs text-gray-500">kg selected</div>
+          </td>
+          
+          <!-- Status -->
+          <td>
+            <div class="flex flex-col gap-1">
+              {% if vendor.verification_status == 'verified' %}
+              <span class="badge badge-success text-xs">
+                <i class="fas fa-check-circle"></i> Verified
+              </span>
+              {% else %}
+              <span class="badge badge-warning text-xs">
+                <i class="fas fa-clock"></i> {{ vendor.get_verification_status_display }}
+              </span>
+              {% endif %}
+              
+              {% if vendor.is_active %}
+              <span class="badge badge-info text-xs">
+                <i class="fas fa-bolt"></i> Active
+              </span>
+              {% else %}
+              <span class="badge badge-secondary text-xs">
+                <i class="fas fa-pause"></i> Inactive
+              </span>
+              {% endif %}
+            </div>
+          </td>
+          
+          <!-- Actions -->
+          <td>
+            <a href="{% url 'farmer_vendor_selection_details' vendor.id %}" 
+               class="btn btn-primary btn-sm" title="View Details">
+              <i class="fas fa-eye"></i> Details
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="10" class="text-center text-gray-500 py-8">
+            <i class="fas fa-handshake text-4xl mb-2 text-gray-300"></i>
+            <p class="font-medium">No vendor selections found</p>
+            <p class="text-sm mt-2">Vendors will appear here once they select your products</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+  // Store all vendor products data for filtering
+  const allVendorProducts = {{ all_vendor_products|safe }};
+  
+  // Initialize DataTable
+  const table = $('#vendorsTable').DataTable({
+    pageLength: 25,
+    order: [[4, 'desc']], // Sort by total selected
+    responsive: true,
+    language: {
+      emptyTable: "No vendors found",
+      info: "Showing _START_ to _END_ of _TOTAL_ vendors",
+      infoEmpty: "Showing 0 to 0 of 0 vendors",
+      infoFiltered: "(filtered from _MAX_ total vendors)",
+    },
+    columnDefs: [
+      { orderable: false, targets: [9] } // Disable sorting for actions
+    ]
+  });
+
+  // Function to filter vendors by date range
+  function filterByDateRange() {
+    const fromDate = $('#fromDate').val();
+    const toDate = $('#toDate').val();
+    
+    // Validate dates
+    if (fromDate && toDate && new Date(fromDate) > new Date(toDate)) {
+      alert('From Date cannot be later than To Date');
+      return;
+    }
+    
+    if (!fromDate && !toDate) {
+      $('#filterStatus').addClass('hidden');
+      resetAllVendorStats();
+      return;
+    }
+    
+    // Filter vendor products by date
+    const filteredProducts = allVendorProducts.filter(product => {
+      const productDate = new Date(product.selected_date);
+      const fromDateObj = fromDate ? new Date(fromDate) : null;
+      const toDateObj = toDate ? new Date(toDate) : null;
+      
+      if (fromDateObj && toDateObj) {
+        return productDate >= fromDateObj && productDate <= toDateObj;
+      } else if (fromDateObj) {
+        return productDate >= fromDateObj;
+      } else if (toDateObj) {
+        return productDate <= toDateObj;
+      }
+      return true;
+    });
+    
+    // Calculate stats per vendor
+    const vendorStats = {};
+    filteredProducts.forEach(product => {
+      if (!vendorStats[product.vendor_id]) {
+        vendorStats[product.vendor_id] = {
+          totalSelected: 0,
+          delivered: 0,
+          totalQuantity: 0
+        };
+      }
+      
+      vendorStats[product.vendor_id].totalSelected++;
+      vendorStats[product.vendor_id].totalQuantity += product.selected_quantity;
+      
+      if (product.delivery_status === 'delivered') {
+        vendorStats[product.vendor_id].delivered++;
+      }
+    });
+    
+    // Update table rows
+    let visibleVendors = 0;
+    let totalSelections = 0;
+    let totalDelivered = 0;
+    let totalQuantity = 0;
+    
+    $('#vendorsTable tbody tr').each(function() {
+      const $row = $(this);
+      const vendorId = $row.data('vendor-id');
+      
+      if (vendorId && vendorStats[vendorId]) {
+        const stats = vendorStats[vendorId];
+        
+        // Update row display
+        $row.find('.vendor-total-selected').text(stats.totalSelected);
+        $row.find('.vendor-delivered').text(stats.delivered);
+        $row.find('.vendor-total-quantity').text(Math.round(stats.totalQuantity));
+        
+        // Update delivery rate
+        const rate = stats.totalSelected > 0 ? Math.round((stats.delivered / stats.totalSelected) * 100) : 0;
+        $row.find('.vendor-delivery-rate').text(rate + '% rate');
+        
+        // Show row
+        $row.show();
+        
+        // Add to totals
+        visibleVendors++;
+        totalSelections += stats.totalSelected;
+        totalDelivered += stats.delivered;
+        totalQuantity += stats.totalQuantity;
+      } else if (vendorId) {
+        // Hide vendors with no selections in date range
+        $row.hide();
+      }
+    });
+    
+    // Update statistics cards
+    $('#statTotalVendors').text(visibleVendors);
+    $('#statTotalSelections').text(totalSelections);
+    $('#statTotalDelivered').text(totalDelivered);
+    $('#statTotalQuantity').text(Math.round(totalQuantity) + ' kg');
+    
+    // Show filter status
+    $('#filterStatus').removeClass('hidden');
+    let statusText = 'Showing data ';
+    if (fromDate && toDate) {
+      statusText += `from ${formatDate(fromDate)} to ${formatDate(toDate)}`;
+    } else if (fromDate) {
+      statusText += `from ${formatDate(fromDate)} onwards`;
+    } else if (toDate) {
+      statusText += `up to ${formatDate(toDate)}`;
+    }
+    statusText += ` • ${visibleVendors} vendors • ${totalSelections} selections`;
+    $('#filterStatusText').text(statusText);
+    
+    // Redraw table
+    table.draw();
+  }
+  
+  // Function to reset vendor stats to original values
+  function resetAllVendorStats() {
+    $('#vendorsTable tbody tr').each(function() {
+      const $row = $(this);
+      const vendorId = $row.data('vendor-id');
+      
+      if (vendorId) {
+        const originalSelected = $row.data('total-selected');
+        const originalDelivered = $row.data('delivered');
+        const originalQuantity = $row.data('total-quantity');
+        const originalSold = $row.data('products-sold');
+        
+        $row.find('.vendor-total-selected').text(originalSelected);
+        $row.find('.vendor-delivered').text(originalDelivered);
+        $row.find('.vendor-products-sold').text(originalSold);
+        $row.find('.vendor-total-quantity').text(Math.round(originalQuantity));
+        
+        const rate = originalSelected > 0 ? Math.round((originalDelivered / originalSelected) * 100) : 0;
+        $row.find('.vendor-delivery-rate').text(rate + '% rate');
+        
+        $row.show();
+      }
+    });
+    
+    // Reset statistics cards to original values
+    $('#statTotalVendors').text('{{ total_vendors }}');
+    $('#statTotalSelections').text('{{ total_selections }}');
+    $('#statTotalDelivered').text('{{ total_delivered }}');
+    $('#statTotalQuantity').text('{{ total_quantity|floatformat:0 }} kg');
+    
+    table.draw();
+  }
+  
+  // Helper function to format date
+  function formatDate(dateStr) {
+    const date = new Date(dateStr);
+    const options = { year: 'numeric', month: 'short', day: 'numeric' };
+    return date.toLocaleDateString('en-US', options);
+  }
+  
+  // Apply filter button
+  $('#applyFilterBtn').on('click', function() {
+    filterByDateRange();
+  });
+  
+  // Reset filter button
+  $('#resetDateBtn').on('click', function() {
+    $('#fromDate, #toDate').val('');
+    $('#filterStatus').addClass('hidden');
+    resetAllVendorStats();
+  });
+  
+  // Update date constraints
+  $('#fromDate').on('change', function() {
+    $('#toDate').attr('min', $(this).val());
+  });
+  
+  $('#toDate').on('change', function() {
+    $('#fromDate').attr('max', $(this).val());
+  });
+  
+  // Allow Enter key to apply filter
+  $('#fromDate, #toDate').on('keypress', function(e) {
+    if (e.which === 13) {
+      $('#applyFilterBtn').click();
+    }
+  });
+});
+</script>
+{% endblock %}

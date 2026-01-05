@@ -495,10 +495,6 @@ class Order(models.Model):
     payment_method = models.CharField(max_length=20, choices=PAYMENT_CHOICES,default='cod')
     payment_status= models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES,default='unpaid')
     
-    
-    # Store 
-    
-    
     # Status
     status=models.CharField(max_length=20,choices=STATUS_CHOICES,default='pending')
     
@@ -525,6 +521,12 @@ class OrderItems(models.Model):
     
     quantity=models.DecimalField(max_digits=10,decimal_places=2)
     price=models.DecimalField(max_digits=10,decimal_places=2)
+    
+    # Store  commission permanently
+    farmer_commission = models.DecimalField(max_digits=10,decimal_places=2,default=0)
+    vendor_commission=models.DecimalField(max_digits=10, decimal_places=2,default=0)
+    total_commission=models.DecimalField(max_digits=10,decimal_places=2,default=0)
+    
     
     def get_total(self):
         return self.price * self.quantity
@@ -666,8 +668,7 @@ def process_order_payment_split(sender,instance, **kwargs):
         commission_rate=CommissionRate.objects.first()
         if not commission_rate:
             return
-        rate= commission_rate.rate/100
-        half_rate=rate/2
+   
         
         with transaction.atomic():
             for item in instance.items.all():
@@ -678,6 +679,19 @@ def process_order_payment_split(sender,instance, **kwargs):
                 
                 farmer_commission,vendor_commission,total_commission=commission_rate.get_commission_amounts(total_amount)
                 
+                # Save commission permanently
+                item.farmer.commission = farmer_commission
+                item.vendor_commission=vendor_commission
+                item.total_commission=total_commission
+                item.commission_rate = commission_rate
+                item.save(
+                    update_fields=[
+                        'farmer_commission',
+                        'vendor_commission',
+                        'total_commission',
+                        'commission_rate'
+                    ]
+                )
                 
                 # Actual amounts
                 farmer_base_amount=farmer_product.base_price * item.quantity

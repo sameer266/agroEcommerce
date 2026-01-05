@@ -119,8 +119,8 @@
         </a>
     
       {% elif request.user.role.role == 'farmer' %}
-        <a href="" class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-gray-100 rounded-lg">
-          <i class="fas fa-user w-4"></i> My Profile
+           <a href="{% url 'farmer_change_password'%}" class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-gray-100 rounded-lg">
+          <i class="fas fa-lock w-4"></i> Change Password
         </a>
       
       {% endif %}

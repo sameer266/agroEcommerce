@@ -1,0 +1,98 @@
+{% extends 'components/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+
+  <!-- Header -->
+  <div class="mb-6">
+    <h1 class="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+      <i class="fas fa-tractor text-green-600"></i>
+      Farmer Settings
+    </h1>
+    <p class="text-sm text-gray-500 mt-1">
+      Update your farm details and payment information
+    </p>
+  </div>
+
+  <form method="POST" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <!-- Farm Info Card -->
+    <div class="bg-white shadow rounded-lg p-6 mb-6">
+      <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+        <i class="fas fa-seedling text-green-600"></i>
+        Farm Information
+      </h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm font-medium">Farm Name</label>
+          <input type="text" name="farm_name" value="{{ farmer.farm_name }}"
+                 class="form-control w-full" required>
+        </div>
+
+        <div>
+          <label class="text-sm font-medium">Phone</label>
+          <input type="text" name="phone" value="{{ farmer.phone }}"
+                 class="form-control w-full">
+        </div>
+
+        <div>
+          <label class="text-sm font-medium">City</label>
+          <input type="text" name="city" value="{{ farmer.city }}"
+                 class="form-control w-full">
+        </div>
+
+        <div>
+          <label class="text-sm font-medium">Province</label>
+          <select name="province" class="form-control w-full">
+            {% for key, value in province_choices %}
+              <option value="{{ key }}" {% if farmer.province == key %}selected{% endif %}>
+                {{ value }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <label class="text-sm font-medium">Farm Address</label>
+        <textarea name="address" rows="3"
+                  class="form-control w-full">{{ farmer.address }}</textarea>
+      </div>
+
+      <div class="mt-4">
+        <label class="text-sm font-medium">Description</label>
+        <textarea name="description" rows="3"
+                  class="form-control w-full">{{ farmer.description }}</textarea>
+      </div>
+    </div>
+
+    <!-- Payment QR -->
+    <div class="bg-white shadow rounded-lg p-6 mb-6">
+      <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+        <i class="fas fa-qrcode text-blue-600"></i>
+        Payment QR
+      </h2>
+
+      <input type="file" name="qr_image" class="form-control w-full">
+
+      {% if farmer.qr_image %}
+        <div class="mt-4">
+          <p class="text-sm text-gray-500 mb-2">Current QR</p>
+          <img src="{{ farmer.qr_image.url }}" class="h-32 rounded border">
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Save -->
+    <div class="flex justify-end">
+      <button type="submit" class="btn btn-primary px-6">
+        <i class="fas fa-save"></i> Save Changes
+      </button>
+    </div>
+
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'components/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="mb-6">
+  <div class="flex items-center justify-between">
+    <h1 class="text-2xl font-semibold text-gray-800 flex items-center gap-2">
+      <i class="fas fa-history text-green-600"></i>
+      Transaction History
+    </h1>
+    <a href="{% url 'farmer_wallet' %}" class="btn btn-primary flex items-center gap-2">
+      <i class="fas fa-wallet"></i> Back to Wallet
+    </a>
+  </div>
+  <p class="text-sm text-gray-500 mt-1">View all your wallet transactions, credits, and debits.</p>
+</div>
+
+<div class="card overflow-x-auto">
+  <table id="transactionTable" class="table w-full">
+    <thead>
+      <tr>
+        <th>Date & Time</th>
+        <th>Type</th>
+        <th>Amount</th>
+        <th>Description</th>
+        <th>IP Address</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in transactions %}
+      <tr class="hover:bg-gray-50 transition-colors">
+        <!-- Date & Time -->
+        <td class="text-sm text-gray-600">
+          {{ log.created_at|date:"M d, Y" }}
+          <div class="text-xs text-gray-400">{{ log.created_at|date:"h:i A" }}</div>
+        </td>
+
+        <!-- Type -->
+        <td>
+          {% if log.transaction_type == 'credit' %}
+          <span class="badge badge-success flex items-center gap-1">
+            <i class="fas fa-plus-circle"></i> Credit
+          </span>
+          {% elif log.transaction_type == 'debit' %}
+          <span class="badge badge-danger flex items-center gap-1">
+            <i class="fas fa-minus-circle"></i> Debit
+          </span>
+          {% else %}
+          <span class="badge badge-secondary">—</span>
+          {% endif %}
+        </td>
+
+        <!-- Amount -->
+        <td class="text-gray-800 font-medium">
+          Rs. {{ log.amount|floatformat:2 }}
+        </td>
+
+        <!-- Description -->
+        <td class="text-sm text-gray-700">{{ log.description }}</td>
+
+        <!-- IP Address -->
+        <td class="text-xs text-gray-500 font-mono">{{ log.ip_address|default:"—" }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5" class="text-center text-gray-500 py-8">
+          <i class="fas fa-file-invoice text-4xl text-gray-300 mb-2"></i>
+          <p class="font-medium">No transactions found</p>
+          <p class="text-sm mt-1">Transactions will appear here once your wallet has activity.</p>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+  $('#transactionTable').DataTable({
+    pageLength: 25,
+    order: [[0, 'desc']],
+    responsive: true
+  });
+});
+</script>
+{% endblock %}

@@ -4,6 +4,7 @@ from django.db.models import Sum, Count, Avg, Q, F
 from django.utils import timezone
 from decimal import Decimal
 from django.db import transaction
+from django.contrib.auth import update_session_auth_hash
 from django.contrib import messages
 from agroEcommerce.models import (
     Farmer, FarmerProduct, FarmerWallet, FarmerPayoutRequest,
@@ -12,6 +13,7 @@ from agroEcommerce.models import (
 from datetime import datetime
 from django.utils import timezone
 from datetime import timedelta
+import json
 
 # Create your views here.
 
@@ -656,67 +658,78 @@ def farmer_delivered_products(request):
 #  Vendor Selections
 # ===========================
 @login_required
-def vendor_selection_list(request):
-    farmer=request.user.farmer
-    vendors=Vendor.objects.filter(
+def farmer_vendor_selections_list(request):
+    """Display list of all vendors with selection statistics"""
+    
+    farmer = request.user.farmer
+    
+    # Get all vendors who have selected this farmer's products
+    vendors = Vendor.objects.filter(
         selected_products__farmer_product__farmer=farmer
     ).distinct()
     
+    # Get all vendor products for this farmer with related data
     vendor_products = VendorProduct.objects.filter(
-        farmer_prodcut__farmer = farmer
+        farmer_product__farmer=farmer
     ).select_related(
         'vendor',
         'farmer_product',
         'farmer_product__category'
     ).order_by('-selected_at')
     
-    vendor_list=[]
-    total_selections=0
-    total_delivered=0
-    total_quantity= Decimal('0.00')
+    # Build vendor list with statistics
+    vendor_list = []
+    total_selections = 0
+    total_delivered = 0
+    total_quantity = Decimal('0.00')
     
     for vendor in vendors:
-        vendor_prods=vendor_products.filter(vendor=vendor)
+        # Get vendor products
+        vendor_prods = vendor_products.filter(vendor=vendor)
         
-        total_selected =vendor_prods.count()
+        # Calculate statistics
+        total_selected = vendor_prods.count()
         delivered = vendor_prods.filter(delivery_status='delivered').count()
-        total_qty= vendor_prods.aggregate(total=Sum('selected_quantity'))['total'] or Decimal('0.00')
+        total_qty = vendor_prods.aggregate(Sum('selected_quantity'))['selected_quantity__sum'] or Decimal('0.00')
         
-        
-        products_with_orders= 0
-        for vp in vendor_prods.filter(delivered_status='delivered'):
+        # Calculate products with orders
+        products_with_orders = 0
+        for vp in vendor_prods.filter(delivery_status='delivered'):
             if OrderItems.objects.filter(vendor_product=vp).exists():
-                products_with_orders +=1
+                products_with_orders += 1
         
+        # Add to vendor object
         vendor.total_products_selected = total_selected
-        vendor.product_delivered = delivered
-        vendor.total_quantity_selected =total_qty
+        vendor.products_delivered = delivered
+        vendor.total_quantity_selected = total_qty
         vendor.products_with_orders = products_with_orders
         
+        # Add to totals
         total_selections += total_selected
         total_delivered += delivered
         total_quantity += total_qty
         
         vendor_list.append(vendor)
-        
+    
     # Count new selections (last 7 days)
-    seven_days_ago =timezone.now() - timedelta(days=7)
+    seven_days_ago = timezone.now() - timedelta(days=7)
     new_selections_count = vendor_products.filter(
         selected_at__gte=seven_days_ago
     ).count()
     
-    # Get all vendor products with date for jquery filtering 
-    all_vendor_products=[]
+    # Get all vendor products with dates for jQuery filtering
+    all_vendor_products = []
     for vp in vendor_products:
         all_vendor_products.append({
-            'id':vp.id,
-            'vendor_id':vp.vendor.id,
-            'vendor_name':vp.vendor.shop_name,
-            'product_name':vp.farmer_product.name,
-            'selected_date':vp.selected_at.strftime('%Y-%m-%d'),
-            'selected_quantity':float(vp.selected_quantity),
-            'delivery_status':vp.delivery_status,
+            'id': vp.id,
+            'vendor_id': vp.vendor.id,
+            'vendor_name': vp.vendor.shop_name,
+            'product_name': vp.farmer_product.name,
+            'selected_date': vp.selected_at.strftime('%Y-%m-%d'),
+            'selected_quantity': float(vp.selected_quantity),
+            'delivery_status': vp.delivery_status,
         })
+    
     context = {
         'vendors': vendor_list,
         'total_vendors': len(vendor_list),
@@ -724,84 +737,493 @@ def vendor_selection_list(request):
         'total_delivered': total_delivered,
         'total_quantity': total_quantity,
         'new_selections_count': new_selections_count,
-        'all_vendor_products': all_vendor_products,
+        'all_vendor_products': json.dumps(all_vendor_products),
         'today': timezone.now().date(),
     }
     
-    return render(request, 'armer_pages/vendor_selection/vendor_selections_list.html', context)
+    return render(request, 'farmer_pages/vendor_selections/vendor_selections_list.html', context)
 
-        
-        
+
+
 @login_required
-def vendor_selection_details(request,vendor_id):
-    """ Display detailed view of a vendor's selections and orders """   
-    farmer= request.user.farmer
-    vendor= Vendor.objects.get(id=vendor_id)
-    
-    vendor_products= VendorProduct.objects.filter(
+def farmer_vendor_selection_details(request, vendor_id):
+
+    # Only farmer can access
+    if not hasattr(request.user, 'farmer'):
+        return redirect('home')
+
+    farmer = request.user.farmer
+    vendor = Vendor.objects.get(id=vendor_id)
+
+    vendor_products = VendorProduct.objects.filter(
         vendor=vendor,
         farmer_product__farmer=farmer
     ).select_related(
         'farmer_product',
         'farmer_product__category'
     ).order_by('-selected_at')
-    
+
     delivered_products = vendor_products.filter(delivery_status='delivered')
     in_transit_products = vendor_products.filter(delivery_status='in_transit')
     selected_products = vendor_products.filter(delivery_status='selected')
-    
-    # Get products with order and calculate revenue
-    products_with_order=[]
-    total_revenue= Decimal('0.00')
-    total_orders_count=0
-    total_items_sold =Decimal('0.00')
-    
+
+    products_with_orders = []
+
+    # Totals
+    total_revenue = Decimal('0.00')
+    total_orders_count = 0
+    total_items_sold = Decimal('0.00')
+
+    farmer_total_base = Decimal('0.00')
+    farmer_total_commission = Decimal('0.00')
+    farmer_total_earnings = Decimal('0.00')
+
     for vp in delivered_products:
-        order_items=OrderItems.objects.filter(
+        order_items = OrderItems.objects.filter(
             vendor_product=vp,
             order__status='delivered',
-            order_payment_status='paid',
+            order__payment_status='paid'
         ).select_related('order')
+
+        if not order_items.exists():
+            continue
+
+        qty_sold = Decimal('0.00')
+        revenue = Decimal('0.00')
+        farmer_base_amount = Decimal('0.00')
+        farmer_commission = Decimal('0.00')
+
+        for item in order_items:
+            qty_sold += item.quantity
+            revenue += item.get_total()
+
+            base_amount = vp.farmer_product.base_price * item.quantity
+            farmer_base_amount += base_amount
+
+            # ✅ USE STORED COMMISSION (NO RECALCULATION)
+            farmer_commission += item.farmer_commission
+
+        farmer_net_amount = farmer_base_amount - farmer_commission
+        orders_count = order_items.values('order').distinct().count()
+
+        # Attach computed values to object (for template)
+        vp.total_quantity_sold = qty_sold
+        vp.revenue_generated = revenue
+        vp.orders_count = orders_count
+        vp.farmer_base_amount = farmer_base_amount
+        vp.farmer_commission = farmer_commission
+        vp.farmer_net_amount = farmer_net_amount
+
+        # Update totals
+        total_revenue += revenue
+        total_orders_count += orders_count
+        total_items_sold += qty_sold
+        farmer_total_base += farmer_base_amount
+        farmer_total_commission += farmer_commission
+        farmer_total_earnings += farmer_net_amount
+
+        products_with_orders.append(vp)
+
+    # Stats
+    total_selected = vendor_products.count()
+    total_delivered = delivered_products.count()
+    total_in_transit = in_transit_products.count()
+
+    total_quantity_selected = vendor_products.aggregate(
+        Sum('selected_quantity')
+    )['selected_quantity__sum'] or Decimal('0.00')
+
+    vendor_total_profit = total_revenue - farmer_total_base
+
+    # JSON data for frontend filtering
+    all_products_data = []
+    for vp in vendor_products:
+        data = {
+            'id': vp.id,
+            'name': vp.farmer_product.name,
+            'category': vp.farmer_product.category.name if vp.farmer_product.category else '',
+            'quality': vp.farmer_product.quality,
+            'base_price': float(vp.farmer_product.base_price),
+            'selling_price': float(vp.selling_price),
+            'selected_quantity': float(vp.selected_quantity),
+            'available_quantity': float(vp.available_quantity),
+            'delivery_status': vp.delivery_status,
+            'selected_date': vp.selected_at.strftime('%Y-%m-%d'),
+            'delivered_date': vp.delivered_at.strftime('%Y-%m-%d') if vp.delivered_at else '',
+        }
+
+        if vp in products_with_orders:
+            data.update({
+                'quantity_sold': float(vp.total_quantity_sold),
+                'revenue': float(vp.revenue_generated),
+                'farmer_net_amount': float(vp.farmer_net_amount),
+                'has_orders': True
+            })
+        else:
+            data.update({
+                'quantity_sold': 0,
+                'revenue': 0,
+                'farmer_net_amount': 0,
+                'has_orders': False
+            })
+
+        all_products_data.append(data)
+
+    context = {
+        'vendor': vendor,
+        'delivered_products': delivered_products,
+        'in_transit_products': in_transit_products,
+        'selected_products': selected_products,
+        'products_with_orders': products_with_orders,
+        'total_selected': total_selected,
+        'total_delivered': total_delivered,
+        'total_in_transit': total_in_transit,
+        'total_quantity_selected': total_quantity_selected,
+        'total_revenue': total_revenue,
+        'total_orders_count': total_orders_count,
+        'total_items_sold': total_items_sold,
+        'farmer_total_base': farmer_total_base,
+        'farmer_total_commission': farmer_total_commission,
+        'farmer_total_earnings': farmer_total_earnings,
+        'vendor_total_profit': vendor_total_profit,
+        'all_products_data': json.dumps(all_products_data),
+        'today': timezone.now().date(),
+    }
+
+    return render(request, 'farmer_pages/vendor_selections/vendor_selection_details.html', context)
+
+
+
+# ==========================
+#  Finance
+# ==========================
+
+@login_required
+def farmer_wallet(request):
+
+    farmer = request.user.farmer
+
+    wallet, _ = FarmerWallet.objects.get_or_create(farmer=farmer)
+
+    payout_requests = FarmerPayoutRequest.objects.filter(
+        farmer=farmer
+    ).order_by('-created_at')
+
+    pending_payout = payout_requests.filter(
+        status='pending'
+    ).aggregate(Sum('requested_amount'))['requested_amount__sum'] or Decimal('0.00')
+
+    approved_payout = payout_requests.filter(
+        status='approved'
+    ).aggregate(Sum('requested_amount'))['requested_amount__sum'] or Decimal('0.00')
+
+    total_paid = payout_requests.filter(
+        status='paid'
+    ).aggregate(Sum('requested_amount'))['requested_amount__sum'] or Decimal('0.00')
+
+    base_logs = AuditLog.objects.filter(
+        user=request.user,
+        action='wallet_transaction'
+    ).order_by('-created_at')
+    transaction_logs = base_logs.order_by('-created_at')[:50]
+
+    order_items = OrderItems.objects.filter(
+        vendor_product__farmer_product__farmer=farmer,
+        order__status='delivered',
+        order__payment_status='paid'
+    )
+
+    total_earnings = Decimal('0.00')
+    total_orders = order_items.values('order').distinct().count()
+
+    for item in order_items:
+        base_amount = item.vendor_product.farmer_product.base_price * item.quantity
+        net_amount = base_amount - item.farmer_commission
+        total_earnings += net_amount
+
+    # Wallet-safe available balance
+    available_balance = wallet.balance - pending_payout - approved_payout
+
+    today = timezone.now().date()
+    week_ago = today - timedelta(days=7)
+    month_ago = today - timedelta(days=30)
+
+    week_transactions = base_logs.filter(
+        created_at__date__gte=week_ago
+    ).count()
+
+    month_transactions = base_logs.filter(
+        created_at__date__gte=month_ago
+    ).count()
+
+    context = {
+        'wallet': wallet,
+        'payout_requests': payout_requests,
+        'pending_payout': pending_payout,
+        'approved_payout': approved_payout,
+        'total_paid': total_paid,
+        'available_balance': available_balance,
+        'transaction_logs': transaction_logs,
+        'total_earnings': total_earnings,
+        'total_orders': total_orders,
+        'week_transactions': week_transactions,
+        'month_transactions': month_transactions,
+    }
+
+    return render(request, 'farmer_pages/wallet/farmer_wallet.html', context)
+
+
+
+
+@login_required
+def farmer_cancel_payout_request(request, request_id):
+    farmer = request.user.farmer
+    try:
+        payout_request = FarmerPayoutRequest.objects.get(
+            id=request_id,
+            farmer=farmer,
+            status='pending'
+        )
+        amount = payout_request.requested_amount
+        payout_request.delete()
+        AuditLog.objects.create(
+            user=request.user,
+            action='payout_requested',
+            description=f'Cancelled payout request of Rs. {amount}'
+        )
         
-        if order_items.exists():
-            total_quantity_sold=order_items.aggregate(
-                total=Sum('quantity')
-            )['total'] or Decimal('0.00')
-            
-            for item in order_items:
-                revenue= sum(item.get_total())
-                orders_count=order_items.values('order').distinct().count()
-                
-                vp.total_quantity_sold = total_quantity_sold
-                vp.revenue_generated=revenue
-                vp.order_count = orders_count
-                
-                total_revenue += revenue
-                total_orders_count += orders_count
-                total_items_sold += total_items_sold
-                
-                products_with_order.append(vp)
-    
-    # Calculate Statistics
-    total_selected =vendor_products.count()
-    total_delivered =delivered_products.count()
-    total_in_transit= in_transit_products.count()
-    total_quantity_selected =vendor_products.aggregate(
-        total=Sum('selected_quantity')
-    )['total'] or Decimal('0.00')
-    
-    #  Calculate Farmer base revenue (what farmer gets)
-    farmer_base_revenue=Decimal('0.00')
-    for vp in products_with_order:
-        base_price=vp.farmer_product.base_price
-        qty_sold=vp.total_quantity_sold
-        farmer_base_revenue += base_price*qty_sold
+        messages.success(request, f'Payout request of Rs. {amount} cancelled successfully.')
         
-    commission_rate= CommissionRate.objects.first()
-    if commission_rate:
-        rate = commission_rate.rate /100 
+    except FarmerPayoutRequest.DoesNotExist:
+        messages.error(request, 'Payout request not found or cannot be cancelled.')
+    except Exception as e:
+        messages.error(request, f'Error cancelling payout request: {str(e)}')
+    
+    return redirect('farmer_wallet')
+
+
+@login_required
+def farmer_request_payout(request):
+    farmer=request.user.farmer
+    
+    wallet,_=FarmerWallet.objects.get_or_create(farmer=farmer)
+    payouts= FarmerPayoutRequest.objects.filter(farmer=farmer)
+    
+    pending_amount= payouts.filter(
+        status__in=['pending','approved']
+    ).aggregate(total=Sum('requested_amount'))['total'] or Decimal('0.00')
+    available_balance = wallet.balance - pending_amount
+    if request.method == 'POST':
+        amount = request.POST.get('amount')
+        try:
+            amount= Decimal(amount)
+        except:
+            messages.error(request,'Invalid amount')
+            return redirect('farmer_request_payout')
         
+        if amount <=0:
+            messages.error(request,'Amount must be greater than zero')
+            return redirect('farmer_request_payout')
+        
+        if amount > available_balance:
+            messages.error(request,'Insufficient available balance')
+            return redirect('farmer_request_payout')
+        
+        FarmerPayoutRequest.objects.create(
+            farmer=farmer,
+            requested_amount=amount,
+            status='pending',
+            requested_at=timezone.now()
+        )
+        messages.success(request,"Payout request submitted successfully")
+        return redirect('farmer_wallet')
+    context={
+        'wallet':wallet,
+        'available_balance':available_balance,
+        'pending_amount':pending_amount
+    }
+    return render(request,'farmer_pages/wallet/request_payout.html',context)
     
- 
     
+
+@login_required
+def farmer_transaction_history(request):
+  
+    transactions= AuditLog.objects.filter(
+        user=request.user,
+        action='wallet_transaction'
+    ).order_by('-created_at')
+    transactions= transactions[:100]
+    return render(request,'farmer_pages/wallet/transaction_history.html',{'transactions':transactions})
+    
+    
+# ======================
+#  Sales  Analysis 
+# ======================
+
+@login_required
+def farmer_sales_analysis(request):
+
+    farmer = request.user.farmer
+    today = timezone.now().date()
+    month_ago = today - timedelta(days=30)
+
+
+    delivered_products = VendorProduct.objects.filter(
+        farmer_product__farmer=farmer,
+        delivery_status='delivered'
+    )
+
+
+    sales_data = (
+        OrderItems.objects
+        .filter(
+            vendor_product__in=delivered_products,
+            order__payment_status='paid',
+            order__status='delivered',
+            order__created_at__date__gte=month_ago
+        )
+        .values('order__created_at__date')
+        .annotate(total_sales=Sum('price'))
+        .order_by('order__created_at__date')
+    )
+
+    sales_dates = []
+    sales_amounts = []
+
+    for item in sales_data:
+        sales_dates.append(item['order__created_at__date'].strftime("%Y-%m-%d"))
+        sales_amounts.append(float(item['total_sales'] or 0))
+
+    product_data = (
+        OrderItems.objects
+        .filter(
+            vendor_product__in=delivered_products,
+            order__payment_status='paid',
+            order__status='delivered'
+        )
+        .values('vendor_product__farmer_product__name')
+        .annotate(total_sales=Sum('price'))
+        .order_by('-total_sales')
+    )
+
+    product_names = []
+    product_sales = []
+
+    for item in product_data:
+        product_names.append(item['vendor_product__farmer_product__name'])
+        product_sales.append(float(item['total_sales'] or 0))
+
+    status_data = (
+        OrderItems.objects
+        .filter(vendor_product__in=delivered_products)
+        .values('order__status')
+        .annotate(count=Count('id'))
+    )
+
+    order_status_labels = []
+    order_status_counts = []
+
+    for item in status_data:
+        order_status_labels.append(item['order__status'].capitalize())
+        order_status_counts.append(item['count'])
+
+
+    context = {
+        'sales_dates': sales_dates,
+        'sales_amounts': sales_amounts,
+        'product_names': product_names,
+        'product_sales': product_sales,
+        'order_status_labels': order_status_labels,
+        'order_status_counts': order_status_counts,
+    }
+
+  
+    return render(request,'farmer_pages/sales_analysis/sales_analysis.html',context)
+        
+
+
+@login_required
+def farmer_notifications(request):
+    notifications=Notification.objects.filter(
+        user=request.user
+    ).order_by('-created_at')
+    
+    unread_count=notifications.filter(is_read=False).count()
+    
+    context={
+        'notifictions':notifications,
+        'unread_count':unread_count
+    }
+    return render(request,'farmer_pages/notification/notifications.html',context)
+
+@login_required
+def mark_notification_read(request,notification_id):
+    notification=Notification.objects.get(id=notification_id,user=request.user)
+    notification.is_read=True
+    notification.save(update_fields=['is_read'])
+    return redirect('farmer_notifications')
+
+
+
+
+# =======================
+#  Farmer Settings
+# =======================
+
+@login_required
+def farmer_settings(request):
+   
+    farmer = request.user.farmer
+
+    if request.method == 'POST':
+        farmer.farm_name = request.POST.get('farm_name')
+        farmer.phone = request.POST.get('phone')
+        farmer.address = request.POST.get('address')
+        farmer.city = request.POST.get('city')
+        farmer.province = request.POST.get('province')
+        farmer.description = request.POST.get('description')
+
+        if request.FILES.get('qr_image'):
+            farmer.qr_image = request.FILES.get('qr_image')
+
+        farmer.save()
+
+        messages.success(request, "Farmer settings updated successfully")
+        return redirect('farmer_settings')
+
+    context = {
+        'farmer': farmer,
+        'province_choices': Farmer.PROVINCE_CHOICES,
+    }
+    return render(request, 'farmer_pages/settings/settings.html', context)
+
+        
+
+# ============================
+#   Farmer Change Password
+# ============================
+
+from django.contrib.auth.hashers import check_password
+
+@login_required
+def farmer_change_password(request):
+    farmer=request.user.farmer
+    if request.method == 'POST':
+        current_password=request.POST.get('current_password')
+        new_password=request.POST.get('new_password')
+        confirm_password=request.POST.get('confirm_password')
+        
+        if not check_password(current_password,request.user.password):
+            messages.error(request,"Current password is incorrect")
+        
+        elif new_password != confirm_password:
+            messages.error(request,"New password do not match")
+        
+        else:
+            request.user.set_password(new_password)
+            request.user.save()
+            messages.success(request,'Password changed successfully')
+            return redirect('farmer_change_password')
+    return render(request,'farmer_pages/settings/changed_password.html')
         

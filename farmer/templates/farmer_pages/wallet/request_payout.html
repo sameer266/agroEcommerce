@@ -1,0 +1,156 @@
+{% extends 'components/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="mb-6">
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-gray-800 mb-2 flex items-center gap-2">
+        <i class="fas fa-money-bill-wave text-green-600"></i>
+        Request Payout
+      </h1>
+      <p class="text-sm text-gray-500">Withdraw your earnings from your wallet</p>
+    </div>
+  </div>
+</div>
+
+<!-- Wallet Info Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+  <!-- Current Balance -->
+  <div class="card bg-gradient-to-br from-green-50 to-green-100 border-green-200 flex items-center gap-3 p-4">
+    <i class="fas fa-wallet text-green-700 text-3xl"></i>
+    <div>
+      <p class="text-sm text-gray-600 mb-1">Current Balance</p>
+      <h3 class="text-2xl font-bold text-green-700">Rs. {{ wallet.balance|floatformat:2 }}</h3>
+    </div>
+  </div>
+
+  <!-- Pending / Approved Payouts -->
+  <div class="card bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200 flex items-center gap-3 p-4">
+    <i class="fas fa-clock text-yellow-700 text-3xl"></i>
+    <div>
+      <p class="text-sm text-gray-600 mb-1">Pending / Approved Payouts</p>
+      <h3 class="text-2xl font-bold text-yellow-700">Rs. {{ pending_amount|floatformat:2 }}</h3>
+    </div>
+  </div>
+
+  <!-- Available Balance -->
+  <div class="card bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 flex items-center gap-3 p-4">
+    <i class="fas fa-hand-holding-usd text-blue-700 text-3xl"></i>
+    <div>
+      <p class="text-sm text-gray-600 mb-1">Available Balance</p>
+      <h3 class="text-2xl font-bold text-blue-700">Rs. {{ available_balance|floatformat:2 }}</h3>
+    </div>
+  </div>
+</div>
+
+<!-- Payout Form -->
+<div class="card max-w-md mx-auto shadow-md rounded-lg">
+  <div class="p-6">
+    <form method="POST" id="payoutForm" action="{% url 'farmer_request_payout' %}">
+      {% csrf_token %}
+      
+      <!-- Info -->
+      <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-4 rounded flex items-center gap-2">
+        <i class="fas fa-info-circle text-blue-600"></i>
+        <p class="text-sm text-blue-800">
+          Available Balance: Rs. {{ available_balance|floatformat:2 }}
+          {% if pending_amount > 0 %}
+            (Rs. {{ pending_amount|floatformat:2 }} in pending payouts)
+          {% endif %}
+        </p>
+      </div>
+
+      <!-- Amount Input -->
+      <div class="mb-4">
+        <label class="block text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+          <i class="fas fa-rupee-sign text-gray-600"></i> Payout Amount
+        </label>
+        <input type="number" 
+               name="amount" 
+               id="payoutAmount" 
+               step="0.01" 
+               min="1" 
+               max="{{ available_balance }}"
+               class="form-control w-full border-gray-300 rounded"
+               placeholder="Enter amount"
+               required>
+        <p class="text-xs text-gray-500 mt-1">
+          Minimum: Rs. 1 • Maximum: Rs. {{ available_balance|floatformat:2 }}
+        </p>
+      </div>
+
+      <!-- Quick Amount Buttons -->
+      <div class="mb-4">
+        <p class="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+          <i class="fas fa-bolt text-yellow-600"></i> Quick Select:
+        </p>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" class="quick-amount btn btn-secondary btn-sm" data-amount="1000">
+            <i class="fas fa-hand-holding-usd"></i> Rs. 1,000
+          </button>
+          <button type="button" class="quick-amount btn btn-secondary btn-sm" data-amount="5000">
+            <i class="fas fa-hand-holding-usd"></i> Rs. 5,000
+          </button>
+          <button type="button" class="quick-amount btn btn-secondary btn-sm" data-amount="10000">
+            <i class="fas fa-hand-holding-usd"></i> Rs. 10,000
+          </button>
+        </div>
+        <button type="button" id="maxAmountBtn" class="btn btn-secondary btn-sm w-full mt-2 flex items-center justify-center gap-2">
+          <i class="fas fa-arrows-alt-h"></i> Maximum Available
+        </button>
+      </div>
+
+      <!-- Warning -->
+      <div class="bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded text-xs text-yellow-800 mb-4 flex items-center gap-2">
+        <i class="fas fa-exclamation-triangle"></i>
+        Payout requests are processed within 3-5 business days.
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" class="btn btn-primary w-full flex items-center justify-center gap-2">
+        <i class="fas fa-paper-plane"></i> Submit Request
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+  // Quick select buttons
+  $('.quick-amount').on('click', function() {
+    const amount = $(this).data('amount');
+    const maxAmount = parseFloat('{{ available_balance }}');
+    if(amount <= maxAmount){
+      $('#payoutAmount').val(amount);
+    } else {
+      alert('Amount exceeds available balance!');
+    }
+  });
+
+  $('#maxAmountBtn').on('click', function() {
+    const maxAmount = parseFloat('{{ available_balance }}');
+    $('#payoutAmount').val(maxAmount.toFixed(2));
+  });
+
+  // Validate form
+  $('#payoutForm').on('submit', function(e){
+    const amount = parseFloat($('#payoutAmount').val());
+    const maxAmount = parseFloat('{{ available_balance }}');
+    if(isNaN(amount) || amount <= 0){
+      e.preventDefault();
+      alert('Please enter a valid amount!');
+      return false;
+    }
+    if(amount > maxAmount){
+      e.preventDefault();
+      alert(`Amount cannot exceed available balance of Rs. ${maxAmount.toFixed(2)}`);
+      return false;
+    }
+    return true;
+  });
+});
+</script>
+{% endblock %}

@@ -28,6 +28,8 @@ urlpatterns = [
     
     path('',views.login_page,name='login_page'),
     path('logout/',views.logout_page,name='logout'),
+    path('reapply-kyc/',views.kyc_reapply_page,name='kyc_reapply_page'),
+    
     path('admin-dashboard/',include('adminpanel.urls')),
     path('vendor-dashboard/',include('vendor.urls')),
     path('farmer-dashboard/',include('farmer.urls')),

@@ -1,0 +1,407 @@
+{% extends 'components/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="mb-6">
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-gray-800 mb-2 flex items-center gap-2">
+        <i class="fas fa-wallet text-green-600"></i>
+        My Wallet
+      </h1>
+      <p class="text-sm text-gray-500">Manage your earnings and request payouts</p>
+    </div>
+   <a href="{% url 'farmer_request_payout' %}" 
+   class="btn btn-primary inline-flex items-center gap-2">
+   <i class="fas fa-money-bill-wave"></i> Request Payout
+</a>
+
+  </div>
+</div>
+
+<!-- Wallet Balance Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+  <!-- Current Balance -->
+  <div class="card bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Current Balance</p>
+        <h3 class="text-3xl font-bold text-green-700">
+          Rs. {{ wallet.balance|floatformat:2 }}
+        </h3>
+        <p class="text-xs text-gray-500 mt-2">Total in wallet</p>
+      </div>
+      <div class="w-14 h-14 bg-green-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-wallet text-white text-2xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Available Balance -->
+  <div class="card bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Available Balance</p>
+        <h3 class="text-3xl font-bold text-blue-700">
+          Rs. {{ available_balance|floatformat:2 }}
+        </h3>
+        <p class="text-xs text-gray-500 mt-2">Can withdraw</p>
+      </div>
+      <div class="w-14 h-14 bg-blue-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-hand-holding-usd text-white text-2xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Payouts -->
+  <div class="card bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Pending Payouts</p>
+        <h3 class="text-3xl font-bold text-yellow-700">
+          Rs. {{ pending_payout|floatformat:2 }}
+        </h3>
+        <p class="text-xs text-gray-500 mt-2">Being processed</p>
+      </div>
+      <div class="w-14 h-14 bg-yellow-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-clock text-white text-2xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- Total Paid Out -->
+  <div class="card bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-gray-600 mb-1">Total Paid Out</p>
+        <h3 class="text-3xl font-bold text-purple-700">
+          Rs. {{ total_paid|floatformat:2 }}
+        </h3>
+        <p class="text-xs text-gray-500 mt-2">Lifetime</p>
+      </div>
+      <div class="w-14 h-14 bg-purple-500 rounded-full flex items-center justify-center">
+        <i class="fas fa-receipt text-white text-2xl"></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Earnings Summary -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+  <!-- Total Earnings -->
+  <div class="card bg-gradient-to-br from-indigo-50 to-indigo-100 border-indigo-200">
+    <div class="text-center">
+      <div class="w-16 h-16 bg-indigo-500 rounded-full flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-chart-line text-white text-2xl"></i>
+      </div>
+      <p class="text-sm text-gray-600 mb-1">Total Earnings</p>
+      <h3 class="text-2xl font-bold text-indigo-700">
+        Rs. {{ total_earnings|floatformat:2 }}
+      </h3>
+      <p class="text-xs text-gray-500 mt-1">From {{ total_orders }} orders</p>
+    </div>
+  </div>
+
+  <!-- This Week -->
+  <div class="card bg-gradient-to-br from-teal-50 to-teal-100 border-teal-200">
+    <div class="text-center">
+      <div class="w-16 h-16 bg-teal-500 rounded-full flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-calendar-week text-white text-2xl"></i>
+      </div>
+      <p class="text-sm text-gray-600 mb-1">This Week</p>
+      <h3 class="text-2xl font-bold text-teal-700">
+        {{ week_transactions }}
+      </h3>
+      <p class="text-xs text-gray-500 mt-1">Transactions</p>
+    </div>
+  </div>
+
+  <!-- This Month -->
+  <div class="card bg-gradient-to-br from-pink-50 to-pink-100 border-pink-200">
+    <div class="text-center">
+      <div class="w-16 h-16 bg-pink-500 rounded-full flex items-center justify-center mx-auto mb-3">
+        <i class="fas fa-calendar-alt text-white text-2xl"></i>
+      </div>
+      <p class="text-sm text-gray-600 mb-1">This Month</p>
+      <h3 class="text-2xl font-bold text-pink-700">
+        {{ month_transactions }}
+      </h3>
+      <p class="text-xs text-gray-500 mt-1">Transactions</p>
+    </div>
+  </div>
+</div>
+
+<!-- Payout Requests -->
+<div class="card mb-6">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+      <i class="fas fa-list text-blue-600"></i>
+      Payout Requests
+    </h3>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table id="payoutTable" class="table">
+      <thead>
+        <tr>
+          <th>Request ID</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Requested Date</th>
+          <th>Paid Date</th>
+          <th>Admin Response</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for payout in payout_requests %}
+        <tr class="hover:bg-gray-50 transition-colors">
+          <td class="font-medium text-primary">#{{ payout.id }}</td>
+          
+          <!-- Amount -->
+          <td class="font-bold text-lg text-gray-800">
+            Rs. {{ payout.requested_amount|floatformat:2 }}
+          </td>
+          
+          <!-- Status -->
+          <td>
+            {% if payout.status == 'pending' %}
+            <span class="badge badge-warning">
+              <i class="fas fa-clock"></i> Pending
+            </span>
+            {% elif payout.status == 'approved' %}
+            <span class="badge badge-info">
+              <i class="fas fa-check"></i> Approved
+            </span>
+            {% elif payout.status == 'paid' %}
+            <span class="badge badge-success">
+              <i class="fas fa-check-circle"></i> Paid
+            </span>
+            {% elif payout.status == 'rejected' %}
+            <span class="badge badge-danger">
+              <i class="fas fa-times-circle"></i> Rejected
+            </span>
+            {% endif %}
+          </td>
+          
+          <!-- Requested Date -->
+          <td class="text-sm text-gray-600">
+            {{ payout.created_at|date:"M d, Y" }}
+            <div class="text-xs text-gray-400">
+              {{ payout.created_at|date:"h:i A" }}
+            </div>
+          </td>
+          
+          <!-- Paid Date -->
+          <td class="text-sm text-gray-600">
+            {% if payout.paid_at %}
+            {{ payout.paid_at|date:"M d, Y" }}
+            <div class="text-xs text-gray-400">
+              {{ payout.paid_at|date:"h:i A" }}
+            </div>
+            {% else %}
+            <span class="text-gray-400">—</span>
+            {% endif %}
+          </td>
+          
+          <!-- Admin Response -->
+          <td>
+            {% if payout.admin_response %}
+            <div class="text-sm text-gray-700 max-w-xs">
+              {{ payout.admin_response|truncatewords:10 }}
+              {% if payout.admin_response|wordcount > 10 %}
+              <button class="text-blue-600 hover:underline text-xs" 
+                      onclick="showFullResponse('{{ payout.admin_response|escapejs }}')">
+                Read more
+              </button>
+              {% endif %}
+            </div>
+            {% else %}
+            <span class="text-gray-400 text-sm">No response yet</span>
+            {% endif %}
+          </td>
+          
+          <!-- Actions -->
+          <td>
+            {% if payout.status == 'pending' %}
+            <form method="POST" action="{% url 'farmer_cancel_payout_request' payout.id %}" 
+                  onsubmit="return confirm('Are you sure you want to cancel this payout request?');"
+                  class="inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm" title="Cancel Request">
+                <i class="fas fa-times"></i> Cancel
+              </button>
+            </form>
+            {% else %}
+            <span class="text-gray-400 text-sm">—</span>
+            {% endif %}
+          </td>
+        </tr>
+     
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Transaction History -->
+<div class="card">
+  <div class="flex items-center justify-between mb-4">
+    <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+      <i class="fas fa-history text-green-600"></i>
+      Transaction History
+    </h3>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table id="transactionTable" class="table">
+      <thead>
+        <tr>
+          <th>Date & Time</th>
+          <th>Transaction Type</th>
+          <th>Description</th>
+          <th>IP Address</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in transaction_logs %}
+        <tr class="hover:bg-gray-50 transition-colors">
+          <!-- Date & Time -->
+          <td class="text-sm text-gray-600">
+            {{ log.created_at|date:"M d, Y" }}
+            <div class="text-xs text-gray-400">
+              {{ log.created_at|date:"h:i A" }}
+            </div>
+          </td>
+          
+          <!-- Type -->
+          <td>
+            <span class="badge badge-success">
+              <i class="fas fa-plus-circle"></i> Credit
+            </span>
+          </td>
+          
+          <!-- Description -->
+          <td class="text-sm text-gray-700">
+            {{ log.description }}
+          </td>
+          
+          <!-- IP Address -->
+          <td class="text-xs text-gray-500 font-mono">
+            {{ log.ip_address|default:"—" }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" class="text-center text-gray-500 py-8">
+            <i class="fas fa-file-invoice text-4xl mb-2 text-gray-300"></i>
+            <p class="font-medium">No transactions yet</p>
+            <p class="text-sm mt-1">Transactions will appear here once orders are completed</p>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+
+
+<!-- Admin Response Modal -->
+<div id="responseModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+  <div class="bg-white rounded-lg shadow-xl max-w-lg w-full mx-4">
+    <div class="flex items-center justify-between p-6 border-b border-gray-200">
+      <h3 class="text-xl font-semibold text-gray-800 flex items-center gap-2">
+        <i class="fas fa-comment text-blue-600"></i>
+        Admin Response
+      </h3>
+      <button type="button" onclick="$('#responseModal').addClass('hidden')" class="text-gray-400 hover:text-gray-600">
+        <i class="fas fa-times text-xl"></i>
+      </button>
+    </div>
+    
+    <div class="p-6">
+      <p id="responseText" class="text-gray-700 whitespace-pre-wrap"></p>
+    </div>
+    
+    <div class="p-6 border-t border-gray-200">
+      <button type="button" onclick="$('#responseModal').addClass('hidden')" class="btn btn-primary w-full">
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+  // Initialize DataTables
+  $('#payoutTable').DataTable({
+    pageLength: 10,
+    order: [[3, 'desc']], // Sort by date
+    responsive: true,
+    columnDefs: [
+      { orderable: false, targets: [6] } // Disable sorting for actions
+    ]
+  });
+
+  $('#transactionTable').DataTable({
+    pageLength: 25,
+    order: [[0, 'desc']], // Sort by date
+    responsive: true
+  });
+
+
+
+
+
+  // Quick amount buttons
+  $('.quick-amount').on('click', function() {
+    const amount = $(this).data('amount');
+    const maxAmount = parseFloat('{{ available_balance }}');
+    
+    if (amount <= maxAmount) {
+      $('#payoutAmount').val(amount);
+    } else {
+      alert('Amount exceeds available balance!');
+    }
+  });
+
+  // Maximum amount button
+  $('#maxAmountBtn').on('click', function() {
+    const maxAmount = parseFloat('{{ available_balance }}');
+    $('#payoutAmount').val(maxAmount.toFixed(2));
+  });
+
+  // Validate payout form
+  $('#payoutForm').on('submit', function(e) {
+    const amount = parseFloat($('#payoutAmount').val());
+    const maxAmount = parseFloat('{{ available_balance }}');
+    
+    if (isNaN(amount) || amount <= 0) {
+      e.preventDefault();
+      alert('Please enter a valid amount!');
+      return false;
+    }
+    
+    if (amount > maxAmount) {
+      e.preventDefault();
+      alert(`Amount cannot exceed available balance of Rs. ${maxAmount.toFixed(2)}`);
+      return false;
+    }
+    
+    return true;
+  });
+
+ 
+});
+
+// Show full admin response
+function showFullResponse(response) {
+  $('#responseText').text(response);
+  $('#responseModal').removeClass('hidden').addClass('flex');
+}
+</script>
+{% endblock %}

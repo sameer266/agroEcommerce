@@ -1,0 +1,890 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KYC Reapplication - Agro Commerce</title>
+  <link rel="icon" href="{{organization.logo.url}}" type="image/x-icon">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- jQuery -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#2d6a4f',
+            'primary-light': '#52b788',
+            'primary-dark': '#1b4332',
+          },
+          fontFamily: {
+            'sans': ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: #f8f9fa;
+      color: #202124;
+      line-height: 1.6;
+    }
+
+    .navbar {
+      background: #fff;
+      border-bottom: 1px solid #e8eaed;
+      padding: 1rem 1.5rem;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    .navbar-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.125rem;
+      color: #2d6a4f;
+      text-decoration: none;
+    }
+
+    .brand img {
+      width: 36px;
+      height: 36px;
+      border-radius: 0.5rem;
+      object-fit: cover;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 6rem 1.5rem 3rem;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #e8eaed;
+      border-radius: 0.75rem;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+
+    .page-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .page-icon {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 1rem;
+      background: #e8f5e9;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2d6a4f;
+      font-size: 1.5rem;
+    }
+
+    .page-title {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #202124;
+      margin-bottom: 0.5rem;
+    }
+
+    .page-subtitle {
+      color: #5f6368;
+      font-size: 0.9375rem;
+    }
+
+    .section-title {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: #202124;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid #e8eaed;
+    }
+
+    .section-title i {
+      color: #2d6a4f;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #202124;
+      margin-bottom: 0.5rem;
+    }
+
+    .form-label .required {
+      color: #ef4444;
+      margin-left: 0.25rem;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 1px solid #dadce0;
+      border-radius: 0.5rem;
+      font-size: 0.9375rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      transition: all 0.2s;
+      background: #fff;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: #2d6a4f;
+      box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.1);
+    }
+
+    .form-control::placeholder {
+      color: #9aa0a6;
+    }
+
+    textarea.form-control {
+      resize: vertical;
+      min-height: 100px;
+    }
+
+    .file-input-wrapper {
+      position: relative;
+      overflow: hidden;
+      display: inline-block;
+      width: 100%;
+    }
+
+    .file-input-wrapper input[type=file] {
+      position: absolute;
+      left: -9999px;
+    }
+
+    .file-input-label {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border: 2px dashed #dadce0;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #f8f9fa;
+    }
+
+    .file-input-label:hover {
+      border-color: #2d6a4f;
+      background: #e8f5e9;
+    }
+
+    .file-input-label i {
+      font-size: 1.25rem;
+      color: #5f6368;
+    }
+
+    .file-input-text {
+      flex: 1;
+    }
+
+    .file-input-text .filename {
+      font-size: 0.875rem;
+      color: #202124;
+      font-weight: 500;
+    }
+
+    .file-input-text .file-hint {
+      font-size: 0.75rem;
+      color: #5f6368;
+      margin-top: 0.125rem;
+    }
+
+    .file-preview {
+      margin-top: 0.75rem;
+      display: none;
+    }
+
+    .file-preview img {
+      max-width: 200px;
+      border-radius: 0.5rem;
+      border: 1px solid #e8eaed;
+    }
+
+    .current-file {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      padding: 0.5rem;
+      background: #f8f9fa;
+      border-radius: 0.375rem;
+      font-size: 0.8125rem;
+      color: #5f6368;
+    }
+
+    .current-file i {
+      color: #2d6a4f;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.875rem 1.5rem;
+      border-radius: 0.5rem;
+      font-weight: 600;
+      font-size: 0.9375rem;
+      text-decoration: none;
+      transition: all 0.2s;
+      border: none;
+      cursor: pointer;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    .btn-primary {
+      background: #2d6a4f;
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #1b4332;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(45, 106, 79, 0.3);
+    }
+
+    .btn-primary:disabled {
+      background: #9aa0a6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid #dadce0;
+      color: #5f6368;
+    }
+
+    .btn-outline:hover {
+      background: #f8f9fa;
+      border-color: #2d6a4f;
+      color: #2d6a4f;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 1rem;
+      margin-top: 2rem;
+      padding-top: 2rem;
+      border-top: 1px solid #e8eaed;
+    }
+
+    .alert {
+      padding: 1rem 1.25rem;
+      border-radius: 0.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+    }
+
+    .alert-warning {
+      background: #fff3cd;
+      border-left: 3px solid #f59e0b;
+      color: #92400e;
+    }
+
+    .alert i {
+      font-size: 1.125rem;
+      margin-top: 0.125rem;
+    }
+
+    .alert-content h4 {
+      font-weight: 700;
+      font-size: 0.9375rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .alert-content p {
+      font-size: 0.875rem;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 5rem 1rem 2rem;
+      }
+
+      .card {
+        padding: 1.5rem;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      .form-actions {
+        flex-direction: column;
+      }
+
+      .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-content">
+      <a href="{% url 'home' %}" class="brand">
+        {% if organization.logo %}
+          <img src="{{ organization.logo.url }}" alt="{{ organization.name }}">
+        {% else %}
+          <i class="fas fa-leaf"></i>
+        {% endif %}
+        <span>{{ organization.name|capfirst }}</span>
+      </a>
+      <a href="{% url 'kyc_status' %}" class="btn btn-outline">
+        <i class="fas fa-arrow-left"></i>
+        Back to Status
+      </a>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div class="container">
+
+    <!-- Page Header -->
+    <div class="page-header">
+      <div class="page-icon">
+        <i class="fas fa-redo"></i>
+      </div>
+      <h1 class="page-title">KYC Reapplication</h1>
+      <p class="page-subtitle">Update your information and submit for verification</p>
+    </div>
+
+    <!-- Rejection Notice -->
+    {% if kyc.rejection_reason %}
+    <div class="alert alert-warning">
+      <i class="fas fa-exclamation-triangle"></i>
+      <div class="alert-content">
+        <h4>Previous Rejection Reason</h4>
+        <p>{{ kyc.rejection_reason }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Reapplication Form -->
+    <form method="POST" action="{% url 'kyc_reapply_submit' %}" enctype="multipart/form-data" id="reapplyForm">
+      {% csrf_token %}
+
+      {% if role_type == 'farmer' %}
+        <!-- Farmer Form -->
+        <div class="card">
+          <h3 class="section-title">
+            <i class="fas fa-tractor"></i>
+            Farm Information
+          </h3>
+
+          <div class="form-group">
+            <label class="form-label">
+              Farm Name <span class="required">*</span>
+            </label>
+            <input 
+              type="text" 
+              name="farm_name" 
+              class="form-control" 
+              value="{{ kyc.farm_name }}"
+              placeholder="Enter your farm name"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Farm Description</label>
+            <textarea 
+              name="description" 
+              class="form-control" 
+              placeholder="Tell us about your farm, crops, and farming practices"
+            >{{ kyc.description }}</textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">
+                Phone Number <span class="required">*</span>
+              </label>
+              <input 
+                type="tel" 
+                name="phone" 
+                class="form-control" 
+                value="{{ kyc.phone }}"
+                placeholder="9812345678"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">
+                City <span class="required">*</span>
+              </label>
+              <input 
+                type="text" 
+                name="city" 
+                class="form-control" 
+                value="{{ kyc.city }}"
+                placeholder="Enter city"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Full Address <span class="required">*</span>
+            </label>
+            <textarea 
+              name="address" 
+              class="form-control" 
+              placeholder="Enter complete address"
+              required
+            >{{ kyc.address }}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Province <span class="required">*</span>
+            </label>
+            <select name="province" class="form-control" required>
+              <option value="">Select Province</option>
+              <option value="koshi" {% if kyc.province == 'koshi' %}selected{% endif %}>Koshi Province</option>
+              <option value="madhesh" {% if kyc.province == 'madhesh' %}selected{% endif %}>Madhesh Province</option>
+              <option value="bagmati" {% if kyc.province == 'bagmati' %}selected{% endif %}>Bagmati Province</option>
+              <option value="gandaki" {% if kyc.province == 'gandaki' %}selected{% endif %}>Gandaki Province</option>
+              <option value="lumbini" {% if kyc.province == 'lumbini' %}selected{% endif %}>Lumbini Province</option>
+              <option value="karnali" {% if kyc.province == 'karnali' %}selected{% endif %}>Karnali Province</option>
+              <option value="sudurpashchim" {% if kyc.province == 'sudurpashchim' %}selected{% endif %}>Sudurpashchim Province</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- KYC Documents -->
+        <div class="card">
+          <h3 class="section-title">
+            <i class="fas fa-file-alt"></i>
+            KYC Documents
+          </h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">
+                PAN Number <span class="required">*</span>
+              </label>
+              <input 
+                type="text" 
+                name="pan_number" 
+                class="form-control" 
+                value="{{ kyc.pan_number }}"
+                placeholder="Enter PAN number"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Citizenship Number</label>
+              <input 
+                type="text" 
+                name="citizenship_number" 
+                class="form-control" 
+                value="{{ kyc.citizenship_number }}"
+                placeholder="Enter citizenship number"
+              >
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">PAN Document (PDF or Image)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="pan_document" id="pan_document" accept=".pdf,.jpg,.jpeg,.png">
+              <label for="pan_document" class="file-input-label">
+                <i class="fas fa-upload"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose file to upload</div>
+                  <div class="file-hint">PDF, JPG, PNG - Max 5MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.pan_document %}
+            <div class="current-file">
+              <i class="fas fa-file"></i>
+              Current: {{ kyc.pan_document.name|slice:":30" }}...
+            </div>
+            {% endif %}
+            <div class="file-preview" id="pan_preview"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Citizenship Front (Image)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="citizenship_front" id="citizenship_front" accept=".jpg,.jpeg,.png">
+              <label for="citizenship_front" class="file-input-label">
+                <i class="fas fa-upload"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose file to upload</div>
+                  <div class="file-hint">JPG, PNG - Max 5MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.citizenship_front %}
+            <div class="current-file">
+              <i class="fas fa-image"></i>
+              Current: {{ kyc.citizenship_front.name|slice:":30" }}...
+            </div>
+            {% endif %}
+            <div class="file-preview" id="citizenship_front_preview"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Citizenship Back (Image)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="citizenship_back" id="citizenship_back" accept=".jpg,.jpeg,.png">
+              <label for="citizenship_back" class="file-input-label">
+                <i class="fas fa-upload"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose file to upload</div>
+                  <div class="file-hint">JPG, PNG - Max 5MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.citizenship_back %}
+            <div class="current-file">
+              <i class="fas fa-image"></i>
+              Current: {{ kyc.citizenship_back.name|slice:":30" }}...
+            </div>
+            {% endif %}
+            <div class="file-preview" id="citizenship_back_preview"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Payment QR Code (Optional)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="qr_image" id="qr_image" accept=".jpg,.jpeg,.png">
+              <label for="qr_image" class="file-input-label">
+                <i class="fas fa-qrcode"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose QR code image</div>
+                  <div class="file-hint">JPG, PNG - Max 2MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.qr_image %}
+            <div class="current-file">
+              <i class="fas fa-qrcode"></i>
+              Current QR code uploaded
+            </div>
+            {% endif %}
+            <div class="file-preview" id="qr_preview"></div>
+          </div>
+        </div>
+
+      {% elif role_type == 'vendor' %}
+        <!-- Vendor Form -->
+        <div class="card">
+          <h3 class="section-title">
+            <i class="fas fa-store"></i>
+            Shop Information
+          </h3>
+
+          <div class="form-group">
+            <label class="form-label">
+              Shop Name <span class="required">*</span>
+            </label>
+            <input 
+              type="text" 
+              name="shop_name" 
+              class="form-control" 
+              value="{{ kyc.shop_name }}"
+              placeholder="Enter your shop name"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Shop Description</label>
+            <textarea 
+              name="description" 
+              class="form-control" 
+              placeholder="Describe your business and products"
+            >{{ kyc.description }}</textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">
+                Phone Number <span class="required">*</span>
+              </label>
+              <input 
+                type="tel" 
+                name="phone" 
+                class="form-control" 
+                value="{{ kyc.phone }}"
+                placeholder="9812345678"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">
+                City <span class="required">*</span>
+              </label>
+              <input 
+                type="text" 
+                name="city" 
+                class="form-control" 
+                value="{{ kyc.city }}"
+                placeholder="Enter city"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Full Address <span class="required">*</span>
+            </label>
+            <textarea 
+              name="address" 
+              class="form-control" 
+              placeholder="Enter complete address"
+              required
+            >{{ kyc.address }}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">
+              Province <span class="required">*</span>
+            </label>
+            <select name="province" class="form-control" required>
+              <option value="">Select Province</option>
+              <option value="koshi" {% if kyc.province == 'koshi' %}selected{% endif %}>Koshi Province</option>
+              <option value="madhesh" {% if kyc.province == 'madhesh' %}selected{% endif %}>Madhesh Province</option>
+              <option value="bagmati" {% if kyc.province == 'bagmati' %}selected{% endif %}>Bagmati Province</option>
+              <option value="gandaki" {% if kyc.province == 'gandaki' %}selected{% endif %}>Gandaki Province</option>
+              <option value="lumbini" {% if kyc.province == 'lumbini' %}selected{% endif %}>Lumbini Province</option>
+              <option value="karnali" {% if kyc.province == 'karnali' %}selected{% endif %}>Karnali Province</option>
+              <option value="sudurpashchim" {% if kyc.province == 'sudurpashchim' %}selected{% endif %}>Sudurpashchim Province</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Shop Logo (Optional)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="shop_logo" id="shop_logo" accept=".jpg,.jpeg,.png">
+              <label for="shop_logo" class="file-input-label">
+                <i class="fas fa-image"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose logo image</div>
+                  <div class="file-hint">JPG, PNG - Max 2MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.shop_logo %}
+            <div class="current-file">
+              <i class="fas fa-image"></i>
+              Current logo uploaded
+            </div>
+            {% endif %}
+            <div class="file-preview" id="logo_preview"></div>
+          </div>
+        </div>
+
+        <!-- KYC Documents -->
+        <div class="card">
+          <h3 class="section-title">
+            <i class="fas fa-file-alt"></i>
+            KYC Documents
+          </h3>
+
+          <div class="form-group">
+            <label class="form-label">
+              PAN Number <span class="required">*</span>
+            </label>
+            <input 
+              type="text" 
+              name="pan_number" 
+              class="form-control" 
+              value="{{ kyc.pan_number }}"
+              placeholder="Enter PAN number"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">PAN Document (PDF or Image)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="pan_document" id="pan_document_vendor" accept=".pdf,.jpg,.jpeg,.png">
+              <label for="pan_document_vendor" class="file-input-label">
+                <i class="fas fa-upload"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose file to upload</div>
+                  <div class="file-hint">PDF, JPG, PNG - Max 5MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.pan_document %}
+            <div class="current-file">
+              <i class="fas fa-file"></i>
+              Current: {{ kyc.pan_document.name|slice:":30" }}...
+            </div>
+            {% endif %}
+            <div class="file-preview" id="pan_preview_vendor"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Payment QR Code (Optional)</label>
+            <div class="file-input-wrapper">
+              <input type="file" name="qr_image" id="qr_image_vendor" accept=".jpg,.jpeg,.png">
+              <label for="qr_image_vendor" class="file-input-label">
+                <i class="fas fa-qrcode"></i>
+                <div class="file-input-text">
+                  <div class="filename">Choose QR code image</div>
+                  <div class="file-hint">JPG, PNG - Max 2MB</div>
+                </div>
+              </label>
+            </div>
+            {% if kyc.qr_image %}
+            <div class="current-file">
+              <i class="fas fa-qrcode"></i>
+              Current QR code uploaded
+            </div>
+            {% endif %}
+            <div class="file-preview" id="qr_preview_vendor"></div>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Form Actions -->
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submitBtn">
+          <i class="fas fa-paper-plane"></i>
+          Submit Reapplication
+        </button>
+        <a href="{% url 'kyc_status' %}" class="btn btn-outline">
+          <i class="fas fa-times"></i>
+          Cancel
+        </a>
+      </div>
+    </form>
+
+  </div>
+
+  <script>
+    $(document).ready(function() {
+      // File input handlers
+      function handleFileInput(inputId, previewId) {
+        $(`#${inputId}`).on('change', function(e) {
+          const file = e.target.files[0];
+          const label = $(this).next('label');
+          const preview = $(`#${previewId}`);
+          
+          if (file) {
+            // Update label
+            label.find('.filename').text(file.name);
+            
+            // Show preview for images
+            if (file.type.startsWith('image/')) {
+              const reader = new FileReader();
+              reader.onload = function(e) {
+                preview.html(`<img src="${e.target.result}" alt="Preview">`).show();
+              };
+              reader.readAsDataURL(file);
+            } else {
+              preview.hide();
+            }
+
+            // Validate file size (5MB for documents, 2MB for images)
+            const maxSize = file.type.startsWith('image/') ? 2 * 1024 * 1024 : 5 * 1024 * 1024;
+            if (file.size > maxSize) {
+              Swal.fire({
+                icon: 'error',
+                title: 'File Too Large',
+                text: `File size should not exceed ${maxSize / (1024 * 1024)}MB`,
+              });
+              $(this).val('');
+              label.find('.filename').text('Choose file to upload');
+              preview.hide();
+            }
+          }
+        });
+      }
+
+      // Initialize file inputs
+      {% if role_type == 'farmer' %}
+        handleFileInput('pan_document', 'pan_preview');
+        handleFileInput('citizenship_front', 'citizenship_front_preview');
+        handleFileInput('citizenship_back', 'citizenship_back_preview');
+        handleFileInput('qr_image', 'qr_preview');
+      {% elif role_type == 'vendor' %}
+        handleFileInput('shop_logo', 'logo_preview');
+        handleFileInput('pan_document_vendor', 'pan_preview_vendor');
+        handleFileInput('qr_image_vendor', 'qr_preview_vendor');
+      {% endif %}
+    });
+  </script>
+</body>
+</html>
